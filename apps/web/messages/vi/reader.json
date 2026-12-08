@@ -1,1 +1,16 @@
-{}
+{
+  "emptyContent": "Chương này hiện chưa có nội dung.",
+  "loading": "Đang tải chương...",
+  "error": {
+    "title": "Không thể tải chương",
+    "description": "Đã xảy ra lỗi khi tải nội dung. Ban vui lòng thử lại.",
+    "retry": "Thử lại",
+    "retrying": "Đang thử lại...",
+    "backToHome": "Về trang chủ"
+  },
+  "notFound": {
+    "title": "Không tìm thấy chương",
+    "description": "Chương bạn tìm không tồn tại hoặc chưa được xuất bản.",
+    "backToHome": "Về trang chủ"
+  }
+}
