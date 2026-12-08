@@ -1,1 +1,16 @@
-{}
+{
+  "emptyContent": "This chapter currently has no content",
+  "loading": "Loading chapter...",
+  "error": {
+    "title": "Unable to load chapter",
+    "description": "Something went wrong while loading the content. Please try again.",
+    "retry": "Try again",
+    "retrying": "Retrying...",
+    "backToHome": "Back to home"
+  },
+  "notFound": {
+    "title": "Chapter not found",
+    "description": "The chapter you requested does not exist or is not currently published.",
+    "backToHome": "Back to home"
+  }
+}

@@ -2,7 +2,7 @@
 
 - **Trạng thái:** Proposed
 - **Ngày:** 2026-11-20
-- **Cập nhật:** 2026-11-23
+- **Cập nhật:** 2026-12-08
 - **Liên quan:** [ADR-006](006-work-edition-model.md).
 - **Ánh xạ:** ADR-005 trong story gốc; dùng ADR-007 theo mục lục repo.
 
@@ -40,8 +40,10 @@ Không bảo đảm cùng paragraph index vẫn trỏ cùng nội dung sau khi s
 
 Contract hiện tại dùng contentFormatVersion=2; seed cũ từng dùng 1.
 Sửa nội dung tạo version mới. API trả HTML đã lưu của published version.
-Component ChapterContent giữ nguyên HTML và anchors, chỉ nhận nội dung từ API;
-không dùng component này để preview trực tiếp HTML nguồn chưa sanitize.
+Web chỉ bổ sung data-p vào HTML đã sanitize từ API trước khi render;
+không sửa snapshot hoặc hash trong database. Component ChapterContent giữ nguyên
+HTML đã chuẩn bị và anchors; không dùng component này để preview trực tiếp
+HTML nguồn chưa sanitize.
 
 Mọi đường tạo nội dung phải gọi createChapterVersion, kể cả seed/import.
 ESLint chặn truy cập phương thức ghi trực tiếp trên chapterVersion ngoài writer;
@@ -67,7 +69,10 @@ Xem cấu hình và kiểm chứng trong [Web README](../../apps/web/README.md).
 Giữ được định dạng sách phổ biến và một policy server cho mọi nguồn.
 Đánh đổi: mất định dạng ngoài allowlist, chưa có ảnh/footnote; cần bảo trì
 dependency, regression tests và quy trình chuyển dữ liệu khi policy đổi.
-Reader hiện có component nền tảng, chưa có trang đọc và workflow bookmark hoàn chỉnh.
+Reader có trang đọc chương SSR, giữ paragraph anchors và bổ sung data-p
+ở phía web. Workflow vị trí đọc và bookmark được triển khai ở W4.
+Chi tiết rendering, cache và kiểm thử nằm trong
+[Web README](../../apps/web/README.md#trang-đọc-chương).
 
 ## Phương án đã cân nhắc
 

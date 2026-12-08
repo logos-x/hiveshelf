@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
+import { ChapterLinkStatus } from "@/components/reader/chapter-link-status";
 
 type BookDetailPageProps = {
   params: Promise<{
@@ -183,10 +184,14 @@ export default async function BookDetailPage({ params }: BookDetailPageProps) {
                     lang={book.languageTag}
                     className="block rounded-lg border px-4 py-3 [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-4"
                   >
-                    {t("chapterLink", {
-                      order: chapter.order,
-                      title: chapter.title,
-                    })}
+                    <span>
+                      {t("chapterLink", {
+                        order: chapter.order,
+                        title: chapter.title,
+                      })}
+                    </span>
+
+                    <ChapterLinkStatus />
                   </Link>
                 </li>
               ))}
