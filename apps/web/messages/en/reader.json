@@ -12,5 +12,19 @@
     "title": "Chapter not found",
     "description": "The chapter you requested does not exist or is not currently published.",
     "backToHome": "Back to home"
+  },
+  "navigation": {
+    "tableOfContents": "Table of contents",
+    "openTableOfContents": "Open table of contents",
+    "closeTableOfContents": "Close table of contents",
+    "chapterLink": "Chapter {order}: {title}",
+    "previousChapter": "Previous chapter",
+    "nextChapter": "Next chapter",
+    "topNavigation": "Navigation at chapter start",
+    "bottomNavigation": "Navigation at chapter end",
+    "noChapters": "NO chapters available.",
+    "loading": "Loading table of contents...",
+    "error": "Unable to load table of contents.",
+    "retry": "Try again"
   }
 }

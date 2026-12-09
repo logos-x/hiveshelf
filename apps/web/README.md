@@ -112,6 +112,48 @@ Typography giữ font hiện có. CSS của reader khai báo các biến
 `--reader-font-size`, `--reader-line-height`, `--reader-measure` để chuẩn bị
 cho cá nhân hóa. Cột chữ giới hạn theo `ch` và co lại theo viewport.
 
+### Mục lục và điều hướng chương
+
+Khung reader nằm trong `chapters/layout.tsx`, giữ mục lục khi chuyển giữa
+các chương. Danh sách lấy từ `GET /books/:slug`, chỉ gồm các chương đã xuất
+bản của Edition hiện tại. P1 có tối đa một Edition mỗi Work theo ADR-006.
+
+Ở màn hình rộng từ 1024px, mục lục hiển thị dạng sidebar. Màn hình hẹp dùng
+drawer dựa trên native `dialog`, có vùng cuộn riêng và khóa cuộn trang phía sau.
+Chương hiện tại được đánh dấu bằng `aria-current="page"`; mục lục tự cuộn
+đến vị trí chương đó mà không cuộn nội dung trang.
+
+Drawer hỗ trợ Tab/Shift+Tab trong modal, đóng bằng nút đóng hoặc Esc và trả
+focus về nút mở khi đóng trên mobile. Khi chọn chương hoặc chuyển sang
+kích thước desktop, drawer tự đóng. Handler Esc gọi `close()` trực tiếp;
+sự kiện `close` đồng bộ lại trạng thái React.
+
+Liên kết chương trước/sau xuất hiện ở đầu và cuối chương. Chương liền kề
+được xác định theo danh sách API, không tính bằng `order ± 1`, vì thứ tự
+có thể bị khuyết. Hướng không tồn tại được ẩn.
+
+Phím mũi tên trái/phải chuyển chương khi không nhập liệu. Phím tắt bỏ qua
+trường nhập, vùng contenteditable, các role nhập liệu tùy biến, tổ hợp có
+modifier, bộ gõ đang composition, sự kiện đã xử lý và sự kiện lặp khi giữ
+phím. Phím tắt tạm ngừng khi dialog mở hoặc điều hướng đang chờ hoàn tất.
+
+`ReaderChapterLink` giữ liên kết Next.js có locale và chuyển xử lý điều
+hướng nội bộ sang `ReaderNavigationProvider`. Nút trước/sau, mục lục và
+phím tắt dùng chung provider; `router.push` yêu cầu cuộn trang mới về đầu
+bằng `scroll: true`. Ctrl/Cmd + click giữ hành vi mở tab mới của liên kết.
+
+Liên kết chương kế tiếp bật `prefetch={true}`. Liên kết chương trước và các
+liên kết trong mục lục tắt prefetch để tránh tải trước toàn bộ sách dài.
+Kiểm tra bằng bản production: request dữ liệu chương kế tiếp tự xuất hiện
+và hoàn tất trước khi chuyển chương. Query `_rsc` riêng lẻ không chứng minh
+prefetch; header `Next-Router-Prefetch: 1` cũng không phải điều kiện bắt buộc
+cho request prefetch toàn bộ route trong phiên bản Next.js hiện tại.
+
+Vitest kiểm tra danh sách 500 chương, đánh dấu chương hiện tại và thao tác
+cuộn danh sách với kích thước DOM giả lập. Các test này không thay thế đo
+hiệu năng hoặc kiểm tra layout, focus và native dialog trong trình duyệt.
+Chưa thêm ảo hóa danh sách.
+
 ### SSR và trạng thái tải
 
 Nội dung chương có trong HTML server trả về và đọc được khi tắt JavaScript.
@@ -120,9 +162,13 @@ Route chương không có loading boundary bọc nội dung. Loading boundary d�
 Suspense streaming có thể gửi skeleton trước rồi cần script để hiển thị nội dung
 đến sau, khiến trình duyệt tắt JavaScript kẹt ở trạng thái đang tải.
 
-Khi bật JavaScript, liên kết chương trong mục lục hiển thị trạng thái đang
-điều hướng bằng `useLinkStatus`. Khi dữ liệu đã được prefetch hoặc điều hướng
-hoàn tất nhanh, chỉ báo có thể không xuất hiện.
+Khi bật JavaScript, reader dùng `useTransition` trong
+`ReaderNavigationProvider` để hiển thị chung một thanh báo tải ở đầu màn hình
+và thông báo `role="status"` cho trình đọc màn hình. Thanh biểu thị đang chờ,
+không phải phần trăm tải; hiệu ứng tôn trọng `prefers-reduced-motion`.
+Khi dữ liệu đã được prefetch hoặc điều hướng hoàn tất nhanh, chỉ báo có thể
+không kịp xuất hiện. Liên kết chương trên trang chi tiết sách vẫn sử dụng
+`ChapterLinkStatus` với `useLinkStatus`.
 
 Loading của trang chi tiết sách nằm trong route group `(detail)`, không bọc
 route chương. Route group này không thay đổi URL trang sách.
@@ -130,6 +176,11 @@ route chương. Route group này không thay đổi URL trang sách.
 Trang chương hỗ trợ lỗi có nút thử lại, nội dung rỗng và 404, với bản dịch
 tiếng Việt và tiếng Anh. Nút thử lại dùng `retry()` của error boundary để
 tải lại dữ liệu; thao tác này cần JavaScript.
+
+Nếu `getBook()` trong layout thất bại khi tải trang, error boundary cấp sách
+thay thế cả khung reader vì chưa lấy được dữ liệu mục lục. Nếu chỉ nội dung
+chương lỗi hoặc không tồn tại và layout đã tải thành công, error/404 của
+chương nằm trong khung reader, giữ mục lục để chọn chương khác.
 
 ### Cache và cập nhật nội dung
 
