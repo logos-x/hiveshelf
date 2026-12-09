@@ -128,3 +128,25 @@
     @apply font-mono;
   }
 }
+
+@keyframes reader-navigation-progress {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.reader-navigation-progress {
+  animation: reader-navigation-progress 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-navigation-progress {
+    animation: none;
+    transform: none;
+    width: 100%;
+  }
+}

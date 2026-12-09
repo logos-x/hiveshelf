@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ChapterContent } from "@/components/reader/chapter-content";
 import { Metadata } from "next";
+import { ChapterNavigation } from "@/components/reader/chapter-navigation";
 
 type ChapterPageProps = {
   params: Promise<{
@@ -93,6 +94,13 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
         </h1>
       </header>
 
+      <ChapterNavigation
+        slug={book.slug}
+        chapters={book.chapters}
+        currentOrder={chapter.order}
+        position="top"
+      />
+
       <div lang={book.languageTag} className="mt-8 min-w-0">
         {hasContent ? (
           <ChapterContent chapter={chapter} labelledBy="chapter-title" />
@@ -107,6 +115,13 @@ export default async function ChapterPage({ params }: ChapterPageProps) {
           </article>
         )}
       </div>
+
+      <ChapterNavigation
+        slug={book.slug}
+        chapters={book.chapters}
+        currentOrder={chapter.order}
+        position="bottom"
+      />
     </main>
   );
 }
