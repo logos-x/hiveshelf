@@ -4,6 +4,8 @@
 
 Website đọc ebook cộng đồng: người dùng đóng góp nội dung, hệ thống biên tập và xuất bản.
 
+Hướng dẫn triển khai: [Vercel + Render và luồng develop → staging → main](docs/DEPLOYMENT.md).
+
 ## Cấu trúc dự án
 
 Monorepo được quản lý bằng [pnpm workspaces](https://pnpm.io/workspaces) và [Turborepo](https://turbo.build/repo):

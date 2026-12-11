@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { validateEnv } from './env.schema.js';
 
 const baseEnv = {
@@ -41,5 +41,44 @@ describe('validateEnv', () => {
     });
 
     expect(env.S3_FORCE_PATH_STYLE).toBe(expected);
+  });
+
+  it.each(['BREVO_API_KEY', 'BREVO_SENDER_EMAIL'] as const)(
+    'requires %s when selecting Brevo',
+    (field) => {
+      const config: Record<string, string> = {
+        ...baseEnv,
+        EMAIL_DRIVER: 'brevo',
+        BREVO_API_KEY: 'test-key',
+        BREVO_SENDER_EMAIL: 'sender@example.com',
+      };
+
+      delete config[field];
+
+      expect(() => validateEnv(config)).toThrow(field);
+    },
+  );
+
+  it('accepts Brevo configuration and defaults the sender name', () => {
+    const env = validateEnv({
+      ...baseEnv,
+      EMAIL_DRIVER: 'brevo',
+      BREVO_API_KEY: 'test-key',
+      BREVO_SENDER_EMAIL: 'sender@example.com',
+    });
+
+    expect(env.EMAIL_DRIVER).toBe('brevo');
+    expect(env.BREVO_SENDER_NAME).toBe('HiveShelf');
+  });
+
+  it('rejects an invalid Brevo sender email', () => {
+    expect(() =>
+      validateEnv({
+        ...baseEnv,
+        EMAIL_DRIVER: 'brevo',
+        BREVO_API_KEY: 'test-key',
+        BREVO_SENDER_EMAIL: 'invalid-email',
+      }),
+    ).toThrow('BREVO_SENDER_EMAIL');
   });
 });
