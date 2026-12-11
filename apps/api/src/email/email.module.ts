@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.schema.ts';
 import { InMemoryEmailService } from './in-memory-email.service.ts';
 import { SmtpEmailService } from './smtp-email.service.ts';
+import { BrevoEmailService } from './brevo-email.service.ts';
 
 @Global()
 @Module({
@@ -41,6 +42,28 @@ import { SmtpEmailService } from './smtp-email.service.ts';
                 host,
                 port: config.get('SMTP_PORT', { infer: true }),
                 from,
+              },
+              renderer,
+            );
+          }
+
+          case 'brevo': {
+            const apiKey = config.get('BREVO_API_KEY', { infer: true });
+            const senderEmail = config.get('BREVO_SENDER_EMAIL', {
+              infer: true,
+            });
+
+            if (!apiKey || !senderEmail) {
+              throw new Error(`Brevo email configuration is incomplete`);
+            }
+
+            return new BrevoEmailService(
+              {
+                apiKey,
+                senderEmail,
+                senderName: config.get('BREVO_SENDER_NAME', {
+                  infer: true,
+                }),
               },
               renderer,
             );

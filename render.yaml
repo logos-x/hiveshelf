@@ -1,0 +1,75 @@
+# Beta deployment: Render Free + Supabase + Brevo
+services:
+  - type: web
+    name: hiveshelf-api-production
+    runtime: node
+    branch: main
+    region: singapore
+    plan: free
+    autoDeployTrigger: checksPass
+
+    buildCommand: >-
+      npm install --global pnpm@11.21.0 &&
+      pnpm install --frozen-lockfile --prod=false &&
+      pnpm exec turbo run build --filter=@hiveshelf/api
+
+    startCommand: >-
+      pnpm db:deploy &&
+      pnpm --filter @hiveshelf/api start:prod
+
+    healthCheckPath: /health/ready
+
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+
+      - key: NODE_ENV
+        value: production
+
+      - key: PORT
+        value: "10000"
+
+      - key: AUTH_SPIKE_ENABLED
+        value: "false"
+
+      - key: DATABASE_URL
+        sync: false
+
+      - key: DATABASE_SSL_CA_FILE
+        value: ../../infra/certs/supabase-ca.crt
+
+      - key: WEB_ORIGIN
+        sync: false
+
+      - key: STORAGE_DRIVER
+        value: s3
+
+      - key: S3_ENDPOINT
+        sync: false
+
+      - key: S3_REGION
+        sync: false
+
+      - key: S3_BUCKET
+        value: hiveshelf-production
+
+      - key: S3_ACCESS_KEY
+        sync: false
+
+      - key: S3_SECRET_KEY
+        sync: false
+
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+
+      - key: EMAIL_DRIVER
+        value: brevo
+
+      - key: BREVO_API_KEY
+        sync: false
+
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+
+      - key: BREVO_SENDER_NAME
+        value: HiveShelf

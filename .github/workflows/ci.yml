@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [develop, staging, main]
 
 env:
   DATABASE_URL: postgresql://hiveshelf:hiveshelf_ci@localhost:5432/hiveshelf

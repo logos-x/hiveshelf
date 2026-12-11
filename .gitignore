@@ -8,4 +8,5 @@ coverage
 .env.*
 !.env.example
 .DS_Store
+.vercel
 /apps/api/src/generated/prisma/

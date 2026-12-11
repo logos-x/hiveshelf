@@ -16,6 +16,7 @@ export const envSchema = z
           ['postgres:', 'postgresql:'].includes(new URL(value).protocol),
         'DATABASE_URL must be use postgres:// or postgresql://',
       ),
+    DATABASE_SSL_CA_FILE: z.string().min(1).optional(),
     WEB_ORIGIN: z.string().default('http://localhost:3000'),
     AUTH_SPIKE_ENABLED: z
       .enum(['true', 'false'])
@@ -33,10 +34,13 @@ export const envSchema = z
       .default('false')
       .transform((value) => value === 'true'),
 
-    EMAIL_DRIVER: z.enum(['memory', 'smtp']).default('memory'),
+    EMAIL_DRIVER: z.enum(['memory', 'smtp', 'brevo']).default('memory'),
     SMTP_HOST: z.string().min(1).optional(),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
     MAIL_FROM: z.string().min(1).optional(),
+    BREVO_API_KEY: z.string().min(1).optional(),
+    BREVO_SENDER_EMAIL: z.email().optional(),
+    BREVO_SENDER_NAME: z.string().min(1).default('HiveShelf'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.AUTH_SPIKE_ENABLED) {
@@ -74,6 +78,20 @@ export const envSchema = z
             code: 'custom',
             path: [field],
             message: `${field} is required when EMAIL_DRIVER=smtp`,
+          });
+        }
+      }
+    }
+
+    if (env.EMAIL_DRIVER === 'brevo') {
+      const requiredFields = ['BREVO_API_KEY', 'BREVO_SENDER_EMAIL'] as const;
+
+      for (const field of requiredFields) {
+        if (!env[field]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `${field} is required when EMAIL_DRIVER=brevo`,
           });
         }
       }
