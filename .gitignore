@@ -10,3 +10,4 @@ coverage
 .DS_Store
 .vercel
 /apps/api/src/generated/prisma/
+/.render-tools/
