@@ -116,6 +116,55 @@ Deploy rồi cập nhật `WEB_ORIGIN` trên Render bằng origin web thực t�
 khác dự kiến. Rewrite giữ các request browser cùng origin web; SSR gọi trực tiếp
 API Render. Giữ cấu hình URL đúng theo từng môi trường.
 
+## Kiểm chứng proxy/IP trước khi triển khai auth
+
+API hiện đặt `trust proxy=false`. Local đã kiểm tra `X-Forwarded-For` giả
+không thay đổi `req.ip` và không tạo bộ đếm rate limit mới. Người thực hiện
+đã xác nhận các kiểm tra runtime qua Next rewrite local, gồm CSP và i18n, đạt.
+Kết quả này không chứng minh hành vi của proxy trên hosting.
+
+**Chưa có staging để kiểm chứng chuỗi Vercel rewrite → Render.** IP hiện tại
+trên hosting có thể là IP proxy; nhiều người dùng có thể bị tính chung giới hạn.
+Acceptance criterion lấy đúng IP thật sau Render còn mở. Không coi cấu hình
+này là đã hoàn tất nền IP cho auth production.
+
+Trước khi tích hợp auth trên hosting:
+
+1. Chuẩn bị web/API staging và dữ liệu riêng theo bảng môi trường ở đầu tài liệu.
+2. Bật tạm `PROXY_IP_DIAGNOSTICS=true` trên API, với `LOG_LEVEL=info`.
+   Gọi GET `/ping` hoặc `/api/ping` qua web kèm `X-Request-Id` dạng
+   `proxy-probe-<nhãn>` (nhãn chỉ gồm chữ thường, số, dấu gạch ngang; tối đa 64 ký tự).
+   Log `proxy-ip-probe` ghi socket address, `req.ip`, `req.ips`, các header IP
+   được chọn và Origin; response không trả dữ liệu chẩn đoán và có `no-store`.
+3. Thu thập bằng chứng cho các đường vào thực tế:
+
+   | Đường gọi                         | Các trường hợp cần thử                                                                          |
+   | --------------------------------- | ----------------------------------------------------------------------------------------------- |
+   | Client → Render trực tiếp         | Không có header IP; IP giả đơn; chuỗi X-Forwarded-For giả; X-Real-IP và header Vercel giả       |
+   | Client → Vercel `/api/*` → Render | Cùng các trường hợp trên; Origin đúng, sai và thiếu                                             |
+   | Server Component → API            | Xác định đây là IP server; không coi header client chuyển tiếp tùy ý là bằng chứng danh tính/IP |
+
+4. Đối chiếu log với IP kết nối của nguồn thử, thử từ ít nhất hai mạng/IP khác
+   nhau; ghi commit SHA, thời điểm, đường gọi và proxy nào ghi đè/nối header.
+   Giữ Origin gốc cho guard, không thay bằng forwarded Origin. Dữ liệu quan sát
+   trong header chưa tự trở thành dữ liệu đáng tin.
+5. Chọn cấu hình proxy theo ranh giới tin cậy có căn cứ từ hạ tầng và tài liệu
+   nền tảng. Không bật `trust proxy=true`, chọn số hop hoặc lấy phần tử đầu của
+   `X-Forwarded-For` theo phỏng đoán. Kiểm tra cả đường gọi ngắn hơn trực tiếp
+   Render để tránh giả IP khi có nhiều đường vào.
+6. Thêm test hồi quy cho policy đã chọn: phân biệt đúng hai client, thay header
+   giả không đổi khóa giới hạn và vượt ngưỡng vẫn trả `429 TOO_MANY_REQUESTS`.
+   Kiểm tra lại cookie/Origin theo ADR-008, gồm nhiều Set-Cookie, redirect và
+   cache cách ly người dùng trên hosting. Tắt chẩn đoán sau phép thử.
+
+Nếu chuỗi rewrite không cung cấp IP người dùng có thể xác thực tin cậy, cần
+review cách truyền thông tin client hoặc vị trí áp dụng limiter trước khi
+đánh dấu tiêu chí IP hoàn tất. Bộ đếm RAM chỉ dùng cho một tiến trình; chuyển
+sang storage dùng chung theo [điều kiện trong README](../README.md#rate-limit-và-origin-guard-cho-auth).
+
+ADR-008 và ADR-005 vẫn **Proposed**. Phần kiểm chứng trên không tự thay trạng
+thái ADR và không thay thế review phương án auth trước tích hợp thật.
+
 ## 4. Smoke test lần phát hành đầu
 
 - API: `/health/live`, `/health/ready`, `/books` trả kết quả hợp lệ.
