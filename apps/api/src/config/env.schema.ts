@@ -18,6 +18,10 @@ export const envSchema = z
       ),
     DATABASE_SSL_CA_FILE: z.string().min(1).optional(),
     WEB_ORIGIN: z.string().default('http://localhost:3000'),
+    PROXY_IP_DIAGNOSTICS: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     AUTH_SPIKE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

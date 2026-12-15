@@ -118,6 +118,34 @@ Integration S3/SMTP cần MinIO, bucket và Mailpit hoạt động,
 cùng cấu hình STORAGE_DRIVER=s3 và EMAIL_DRIVER=smtp.
 Xem phần kiểm tra storage/email trong README.
 
+## Kiểm thử nền bảo mật HTTP
+
+Chạy từ root sau khi build shared như hướng dẫn ở trên:
+
+```bash
+pnpm --filter @hiveshelf/api exec vitest run src/common/http-security.http.spec.ts src/common/api-rate-limit.http.spec.ts src/common/auth-rate-limit.http.spec.ts src/common/auth-origin.guard.spec.ts src/common/zod-validation.pipe.spec.ts src/common/all-exceptions.filter.spec.ts src/logging/
+pnpm --filter @hiveshelf/web test
+pnpm --filter @hiveshelf/api test:e2e
+```
+
+Các suite HTTP bảo mật dùng controller riêng, không cần database. Chúng kiểm tra
+Helmet/CORS, lỗi parser 400/413/415 (gồm gzip hỏng, giới hạn form parameters và
+charset không hỗ trợ), Zod validation, Origin guard, 429 và request ID.
+Test rate limit dùng storage mới theo từng test; kiểm tra header IP giả không
+vượt giới hạn khi `trust proxy=false`. Sáu policy auth kiểm tra ngưỡng, thời gian
+chặn/hồi phục và giữ giới hạn public riêng. Logger được thử bằng secret giả,
+gồm HTTP log thực tế và việc giữ nguyên URL request cho xử lý nghiệp vụ.
+
+API e2e khởi tạo cùng `configureHttpSecurity` với runtime để kiểm tra health và
+catalog vẫn công khai, giữ contract và security headers. Web tests bao phủ CSP
+nonce và i18n; kiểm tra production runtime local qua rewrite bổ sung cho unit tests.
+Controller auth trong test không phải endpoint auth thật.
+
+Người thực hiện đã xác nhận các suite liên quan và runtime local qua Next rewrite
+đạt trong quá trình story. Đây không phải xác nhận CI xanh hoặc triển khai hosting
+thành công. Kiểm chứng IP thật qua Vercel → Render còn thiếu; xem
+[cổng triển khai](DEPLOYMENT.md#kiểm-chứng-proxyip-trước-khi-triển-khai-auth).
+
 ## Vị trí và tên file
 
 | Loại test          | Vị trí                                                                           | Tên                       |

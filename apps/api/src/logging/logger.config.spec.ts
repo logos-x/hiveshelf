@@ -96,3 +96,105 @@ describe('logger.config - redaction', () => {
     });
   });
 });
+
+it.each([
+  'password',
+  'currentPassword',
+  'newPassword',
+  'confirmPassword',
+  'passwordConfirmation',
+  'newPasswordConfirmation',
+  'token',
+  'authToken',
+  'accessToken',
+  'refreshToken',
+  'idToken',
+  'resetToken',
+  'passwordResetToken',
+  'verificationToken',
+  'emailVerificationToken',
+  'access_token',
+  'refresh_token',
+  'id_token',
+  'reset_token',
+])('redacts %s across supported log locations', (field) => {
+  const secret = `fake-${field}-secret`;
+
+  const log = captureLog({
+    [field]: secret,
+    payload: {
+      [field]: secret,
+    },
+    req: {
+      body: {
+        [field]: secret,
+        credentials: {
+          [field]: secret,
+        },
+      },
+      query: {
+        [field]: secret,
+      },
+      params: {
+        [field]: secret,
+      },
+    },
+    statusCode: 400,
+    requestId: 'redaction-check-001',
+  });
+
+  expect(log).toMatchObject({
+    [field]: '[REDACTED]',
+    payload: {
+      [field]: '[REDACTED]',
+    },
+    req: {
+      body: {
+        [field]: '[REDACTED]',
+        credentials: {
+          [field]: '[REDACTED]',
+        },
+      },
+      query: {
+        [field]: '[REDACTED]',
+      },
+      params: {
+        [field]: '[REDACTED]',
+      },
+    },
+    statusCode: 400,
+    requestId: 'redaction-check-001',
+  });
+
+  expect(JSON.stringify(log)).not.toContain(secret);
+});
+
+it('removes query tokens from logged URLs without modifying input', () => {
+  const input = {
+    req: {
+      url: '/reset?token=fake-url-secret&page=2',
+      originalUrl: '/reset?resetToken=fake-original-secret',
+      headers: {
+        referer: 'https://web.example.test/reset?token=fake-referer-secret',
+      },
+    },
+  };
+
+  const before = JSON.stringify(input);
+  const log = captureLog(input);
+
+  expect(log).toMatchObject({
+    req: {
+      url: '/reset',
+      originalUrl: '/reset',
+      headers: {
+        referer: 'https://web.example.test/reset',
+      },
+    },
+  });
+
+  expect(JSON.stringify(log)).not.toContain('fake-url-secret');
+  expect(JSON.stringify(log)).not.toContain('fake-original-secret');
+  expect(JSON.stringify(log)).not.toContain('fake-referer-secret');
+  expect(JSON.stringify(input)).toBe(before);
+});

@@ -8,6 +8,8 @@ import { LivenessResponseSchema } from '@hiveshelf/shared';
 import { afterEach, vi } from 'vitest';
 import { ERROR_CODES } from '@hiveshelf/shared';
 import { PrismaService } from '../src/prisma/prisma.service.ts';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { configureHttpSecurity } from '../src/common/configure-http-security.ts';
 
 describe('API liveness (e2e)', () => {
   let app: INestApplication<App> | undefined;
@@ -17,7 +19,15 @@ describe('API liveness (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    const testApp = moduleFixture.createNestApplication<NestExpressApplication>(
+      {
+        bodyParser: false,
+      },
+    );
+
+    configureHttpSecurity(testApp, ['http://localhost:3000']);
+
+    app = testApp;
     await app.init();
   });
 
@@ -29,6 +39,9 @@ describe('API liveness (e2e)', () => {
     const response = await request(app!.getHttpServer())
       .get('/health/live')
       .expect(200);
+
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['x-powered-by']).toBeUndefined();
 
     expect(LivenessResponseSchema.parse(response.body)).toEqual({
       status: 'ok',

@@ -17,6 +17,8 @@ import {
   createChapterVersion,
 } from '../common/content/chapter-version.writer.ts';
 import { sanitizeChapterHtml } from '../common/content/sanitize-chapter-html.ts';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { configureHttpSecurity } from '../common/configure-http-security.ts';
 
 describe('API books (e2e)', () => {
   let app: INestApplication | undefined;
@@ -26,7 +28,15 @@ describe('API books (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    const testApp = moduleFixture.createNestApplication<NestExpressApplication>(
+      {
+        bodyParser: false,
+      },
+    );
+
+    configureHttpSecurity(testApp, ['http://localhost:3000']);
+
+    app = testApp;
     await app.init();
   });
 
@@ -38,6 +48,9 @@ describe('API books (e2e)', () => {
     const response = await request(app!.getHttpServer())
       .get('/books')
       .expect(200);
+
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['x-powered-by']).toBeUndefined();
 
     const result = BookListResponseSchema.parse(response.body);
     expect(result.items).toEqual([]);

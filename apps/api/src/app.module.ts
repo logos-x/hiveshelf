@@ -13,10 +13,12 @@ import { StorageModule } from './storage/storage.module.ts';
 import { EmailModule } from './email/email.module.ts';
 import { CatalogModule } from './catalog/catalog.module.ts';
 import { AuthSpikeModule } from './auth-spike/auth-spike.module.ts';
+import { ApiRateLimitModule } from './common/api-rate-limit.module.ts';
 
 @Module({
   imports: [
     AppConfigModule,
+    ApiRateLimitModule,
     StorageModule,
     EmailModule,
     PrismaModule,
