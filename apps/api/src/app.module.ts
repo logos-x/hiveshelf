@@ -14,6 +14,7 @@ import { EmailModule } from './email/email.module.ts';
 import { CatalogModule } from './catalog/catalog.module.ts';
 import { AuthSpikeModule } from './auth-spike/auth-spike.module.ts';
 import { ApiRateLimitModule } from './common/api-rate-limit.module.ts';
+import { AuthModule } from './auth/auth.module.ts';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { ApiRateLimitModule } from './common/api-rate-limit.module.ts';
     }),
     CatalogModule,
     AuthSpikeModule,
+    AuthModule,
   ],
   controllers: [AppController, HealthController],
   providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],

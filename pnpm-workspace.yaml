@@ -9,6 +9,7 @@ allowBuilds:
   prisma: true
   sharp: false
   unrs-resolver: true
+  argon2: true
 
 overrides:
   typescript-eslint: 8.72.1
