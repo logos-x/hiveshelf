@@ -54,6 +54,75 @@ enum MediaAssetStatus {
   REJECTED
 }
 
+enum UserStatus {
+  UNVERIFIED
+  ACTIVE
+  LOCKED
+  BANNED
+  DELETED
+
+  @@map("user_status")
+}
+
+enum RoleCode {
+  READER
+  CONTRIBUTOR
+  EDITOR
+  ADMIN
+
+  @@map("role_code")
+}
+
+enum UiLocale {
+  vi
+  en
+
+  @@map("ui_locale")
+}
+
+// =====================================================================================================================
+// AUTHENTICATION SCHEMA
+// =====================================================================================================================
+model User {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String     @unique @db.VarChar(254)
+  passwordHash    String     @map("password_hash")
+  displayName     String     @map("display_name") @db.VarChar(100)
+  status          UserStatus @default(UNVERIFIED)
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  uiLocale        UiLocale   @default(vi) @map("ui_locale")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  userRoles UserRole[]
+
+  @@map("users")
+}
+
+model Role {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      RoleCode @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  userRoles UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId, userId])
+  @@map("user_roles")
+}
+
 // =====================================================================================================================
 // CATALOG SCHEMA
 // =====================================================================================================================

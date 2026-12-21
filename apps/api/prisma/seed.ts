@@ -1,6 +1,6 @@
 import '../scripts/load-env.js';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PrismaClient, RoleCode } from '../src/generated/prisma/client.js';
 import { normalizeLanguageTag } from '../src/common/utils/language-tag.ts';
 import { createChapterVersion } from '../src/common/content/chapter-version.writer.ts';
 
@@ -106,6 +106,16 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({ adapter });
 
   try {
+    await prisma.$transaction(
+      Object.values(RoleCode).map((code) =>
+        prisma.role.upsert({
+          where: { code },
+          update: {},
+          create: { code },
+        }),
+      ),
+    );
+
     await prisma.systemInfo.upsert({
       where: { key: 'bootstrap' },
       update: {},
@@ -303,7 +313,7 @@ async function main(): Promise<void> {
     }
 
     console.log(
-      'Seed completed: bootstrap, genres, tags and sample books are present.',
+      'Seed completed: roles, bootstrap, genres, tags and sample books are present.',
     );
   } finally {
     await prisma.$disconnect();
