@@ -8,7 +8,7 @@ env:
   DATABASE_URL: postgresql://hiveshelf:hiveshelf_ci@localhost:5432/hiveshelf
   DATABASE_URL_TEST: postgresql://hiveshelf:hiveshelf_ci@localhost:5432/hiveshelf_test
   PORT: "3001"
-  NEXT_PUBLIC_API_URL: http://localhost:3001
+  NEXT_PUBLIC_API_URL: http://localhost:3000/api
   NEXT_PUBLIC_SITE_URL: http://localhost:3000
   API_INTERNAL_URL: http://localhost:3001
 

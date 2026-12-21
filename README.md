@@ -23,10 +23,10 @@ Monorepo được quản lý bằng [pnpm workspaces](https://pnpm.io/workspaces
 
 ### Thông tin các ứng dụng
 
-| Ứng dụng       | Công nghệ             | Cổng mặc định | Biến môi trường                                                                         | Mục đích                                                                           |
-| -------------- | --------------------- | ------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| **`apps/api`** | NestJS 12, Node.js    | `3001`        | `PORT=3001`<br>`WEB_ORIGIN=http://localhost:3000`                                       | REST API, xử lý nghiệp vụ, xác thực, cơ sở dữ liệu. Endpoint kiểm tra: `GET /ping` |
-| **`apps/web`** | Next.js 16 (React 19) | `3000`        | `API_INTERNAL_URL=http://localhost:3001`<br>`NEXT_PUBLIC_API_URL=http://localhost:3001` | Giao diện người dùng web, Server-Side Rendering & Server Components                |
+| Ứng dụng       | Công nghệ             | Cổng mặc định | Biến môi trường                                                                             | Mục đích                                                                           |
+| -------------- | --------------------- | ------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| **`apps/api`** | NestJS 12, Node.js    | `3001`        | `PORT=3001`<br>`WEB_ORIGIN=http://localhost:3000`                                           | REST API, xử lý nghiệp vụ, xác thực, cơ sở dữ liệu. Endpoint kiểm tra: `GET /ping` |
+| **`apps/web`** | Next.js 16 (React 19) | `3000`        | `API_INTERNAL_URL=http://localhost:3001`<br>`NEXT_PUBLIC_API_URL=http://localhost:3000/api` | Giao diện người dùng web, Server-Side Rendering & Server Components                |
 
 ---
 
@@ -121,6 +121,95 @@ pnpm --filter @hiveshelf/web dev   # Chỉ chạy Web (cổng 3000)
 ```
 
 ---
+
+## Nền bảo mật HTTP
+
+### CORS và đường gọi API
+
+API dùng `WEB_ORIGIN` làm allowlist origin và bật `credentials: true`.
+Origin phải khớp chính xác scheme, host và port nếu có; không thêm path hoặc
+dấu `/` cuối. Có thể khai báo nhiều origin phân cách bằng dấu phẩy.
+Không cấu hình wildcard hoặc origin `null`.
+
+Browser gọi URL tương đối `/api/*` trên origin web. Next.js rewrite chuyển
+request tới `API_INTERNAL_URL` do server cấu hình; URL upstream không thêm `/api`.
+Local dùng `WEB_ORIGIN=http://localhost:3000`,
+`NEXT_PUBLIC_API_URL=http://localhost:3000/api` và
+`API_INTERNAL_URL=http://localhost:3001`.
+Không gọi domain API khác site trực tiếp cho browser auth theo phương án A của
+[ADR-008](docs/adr/008-auth-cookie-topology.md), hiện vẫn **Proposed**.
+Thay biến `NEXT_PUBLIC_*` hoặc upstream rewrite cần build/redeploy web.
+
+CORS không thay thế kiểm tra Origin cho auth. Origin ngoài allowlist không nhận
+`Access-Control-Allow-Origin`; trình duyệt chặn truy cập response, nhưng API
+không nhất thiết trả 403 hoặc ngăn request thay đổi trạng thái chỉ bằng CORS.
+
+### Headers, body và validation
+
+API bật Helmet, tắt `X-Powered-By` và cấp request ID trước body parser.
+JSON và URL-encoded body có giới hạn **100 KiB**; form có tối đa 100 parameters.
+JSON sai cú pháp trả `400 VALIDATION_ERROR`; body vượt giới hạn trả
+`413 PAYLOAD_TOO_LARGE`, kể cả form vượt giới hạn số parameters.
+Body nén hỏng trả `400 VALIDATION_ERROR`; charset/encoding không hỗ trợ trả
+`415 HTTP_ERROR`. Lỗi đi qua error filter hiện có theo contract `ApiError`,
+có `requestId` khớp header `X-Request-Id`.
+
+`ZodValidationPipe` nhận schema riêng theo route. Catalog tiếp tục dùng `.parse()`
+và contract hiện có; không có một schema toàn cục cho mọi endpoint.
+CSP nonce/i18n của web nằm tại `apps/web/src/proxy.ts`; headers và rewrite
+nằm trong `apps/web/next.config.ts`. CSP của response API không thay thế CSP
+có nonce của trang HTML.
+
+### Rate limit và Origin guard cho auth
+
+`ApiRateLimitModule` áp dụng giới hạn mặc định **120 request/phút cho mỗi IP
+trên mỗi route**. Vượt ngưỡng trả `429 TOO_MANY_REQUESTS` theo `ApiError`, kèm
+`Retry-After` tính bằng giây.
+
+| Thao tác auth | Giới hạn theo IP trên từng route |
+| ------------- | -------------------------------- |
+| register      | 3 request / 15 phút              |
+| login         | 5 request / phút                 |
+| refresh       | 30 request / phút                |
+| resend        | 3 request / 15 phút              |
+| forgot        | 3 request / 15 phút              |
+| reset         | 5 request / 15 phút              |
+
+`AuthRateLimit` chuẩn bị các policy trên để gắn riêng vào endpoint auth thật.
+Thời gian chặn sau khi vượt ngưỡng bằng cửa sổ của policy. Các policy đã có
+controller test; chưa có endpoint auth thật được tích hợp bởi story nền này.
+Điều chỉnh ngưỡng theo quan sát vận hành, kể cả trường hợp nhiều người dùng
+chung IP.
+
+`AuthOriginGuard` yêu cầu Origin khớp chính xác `WEB_ORIGIN` trên
+POST/PUT/PATCH/DELETE, từ chối thiếu/null/sai origin và không dùng forwarded
+Origin hoặc Referer thay thế. GET/HEAD/OPTIONS đi qua guard; GET không được
+thay đổi trạng thái. Khi triển khai auth thật, cần gắn guard và decorator vào
+controller/route tương ứng. Guard không đăng ký toàn cục; catalog và health
+tiếp tục công khai. Mã spike vẫn chỉ phục vụ thử nghiệm, không dùng làm auth thật.
+
+Storage rate limit hiện nằm trong **RAM của từng tiến trình**: bộ đếm mất khi
+restart, không chia sẻ giữa các instance/worker và có thể bị reset khi deploy.
+Chuyển sang Redis hoặc storage dùng chung trước khi chạy nhiều instance/worker,
+kể cả các tiến trình chạy chồng nhau khi deploy, hoặc khi cần giữ bộ đếm qua
+restart/deploy. Không cần tách auth thành dịch vụ riêng để thay storage.
+
+### Logging và giới hạn kiểm chứng
+
+Logger che các trường mật khẩu/token đã khai báo tại
+`apps/api/src/logging/logger.config.ts`, cùng Authorization, Cookie, API key và
+Set-Cookie. Redaction chỉ bao phủ các tên trường/đường dẫn đã cấu hình, không
+thay thế việc tránh đưa secret vào message hoặc object tùy ý.
+URL request và Referer được log bỏ toàn bộ query string/fragment; request gốc
+vẫn giữ nguyên để xử lý nghiệp vụ. Token trong query object được che theo danh
+sách trường đã khai báo.
+
+`PROXY_IP_DIAGNOSTICS=false` là mặc định. `trust proxy` hiện là `false`;
+local đã kiểm tra header IP giả không thay đổi IP làm khóa giới hạn.
+**Chưa xác minh IP thật qua Vercel → Render** vì chưa có staging; nhiều người
+dùng trên hosting có thể bị tính chung theo IP proxy.
+Xem [cổng kiểm chứng hosting](docs/DEPLOYMENT.md#kiểm-chứng-proxyip-trước-khi-triển-khai-auth)
+và [các suite bảo mật](docs/TESTING.md#kiểm-thử-nền-bảo-mật-http).
 
 ## Các lệnh cơ bản
 

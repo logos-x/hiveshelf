@@ -8,6 +8,14 @@ Hướng dẫn setup, migration, seed, health và automated tests:
 Quyết định kiến trúc:
 [ADR-005](../../docs/adr/005-prisma-migration-workflow.md).
 
+## Nền bảo mật HTTP
+
+Cấu hình CORS, body limit, rate limit, Origin guard và logging:
+[README tại root](../../README.md#nền-bảo-mật-http).
+Các suite: [hướng dẫn kiểm thử](../../docs/TESTING.md#kiểm-thử-nền-bảo-mật-http).
+IP thật qua Vercel → Render chưa được xác minh; điều kiện hoàn tất nằm trong
+[hướng dẫn triển khai](../../docs/DEPLOYMENT.md#kiểm-chứng-proxyip-trước-khi-triển-khai-auth).
+
 ## Nội dung chương
 
 Policy và allowlist: [ADR-007](../../docs/adr/007-sanitized-chapter-html.md).
