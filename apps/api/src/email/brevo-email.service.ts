@@ -14,7 +14,12 @@ export class BrevoEmailService implements EmailService {
   ) {}
 
   async send<T extends TemplateName>(input: SendEmailInput<T>): Promise<void> {
-    const rendered = this.renderer.render(input.template, input.data);
+    const rendered = this.renderer.render(
+      input.template,
+      input.data,
+      input.locale,
+    );
+
     const recipients = Array.isArray(input.to) ? input.to : [input.to];
 
     const response = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -32,6 +37,7 @@ export class BrevoEmailService implements EmailService {
         to: recipients.map((email) => ({ email })),
         subject: rendered.subject,
         htmlContent: rendered.html,
+        textContent: rendered.text,
       }),
       signal: AbortSignal.timeout(15000),
     });

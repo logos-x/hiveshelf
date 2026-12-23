@@ -15,9 +15,15 @@ import {
   ERROR_CODES,
   REGISTER_VALIDATION_CODES,
   RegisterResponse,
+  VerifyEmailRequestSchema,
+  ResendVerificationRequestSchema,
+  type VerifyEmailResponse,
+  type ResendVerificationResponse,
 } from '@hiveshelf/shared';
 import { ZodError } from 'zod';
 import { AppException } from '../common/app.exception.ts';
+import { EmailVerificationService } from './email-verification.service.ts';
+import { ResendVerificationService } from './resend-verification.service.ts';
 
 const registerValidationCodes = new Set<string>(REGISTER_VALIDATION_CODES);
 
@@ -47,6 +53,10 @@ export class AuthController {
   constructor(
     @Inject(RegisterService)
     private readonly registerService: RegisterService,
+    @Inject(EmailVerificationService)
+    private readonly verificationService: EmailVerificationService,
+    @Inject(ResendVerificationService)
+    private readonly resendVerificationService: ResendVerificationService,
   ) {}
 
   @Post('register')
@@ -68,5 +78,45 @@ export class AuthController {
 
       throw error;
     }
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthOriginGuard)
+  @AuthRateLimit('verify')
+  async verifyEmail(@Body() body: unknown): Promise<VerifyEmailResponse> {
+    const parsed = VerifyEmailRequestSchema.safeParse(body);
+
+    if (!parsed.success) {
+      throw new AppException(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Validation failed',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    return this.verificationService.verify(parsed.data.token);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @UseGuards(AuthOriginGuard)
+  @AuthRateLimit('resend')
+  resendVerification(@Body() body: unknown): ResendVerificationResponse {
+    const parsed = ResendVerificationRequestSchema.safeParse(body);
+
+    if (!parsed.success) {
+      throw new AppException(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Validation failed',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    this.resendVerificationService.request(parsed.data.email);
+
+    return {
+      code: 'VERIFICATION_EMAIL_REQUEST_RECEIVED',
+    };
   }
 }

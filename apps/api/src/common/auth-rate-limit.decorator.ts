@@ -27,6 +27,10 @@ export const AUTH_RATE_LIMITS = {
     limit: 5,
     ttl: 15 * MINUTE,
   },
+  verify: {
+    limit: 10,
+    ttl: 15 * MINUTE,
+  },
 } as const;
 
 export type AuthRateLimitAction = keyof typeof AUTH_RATE_LIMITS;

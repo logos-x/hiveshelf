@@ -118,4 +118,72 @@ describe('SMTP email integration', () => {
       }
     }
   });
+
+  it.each(['vi', 'en'] as const)(
+    'delivers a %s verification email with a web confirmation link to Mailpit',
+    async (locale) => {
+      const recipient = `verification-${randomUUID()}@example.com`;
+      const verificationUrl = `http://localhost:3000/${locale}/verify-email#token=mailpit-test-token`;
+      let messageId: string | undefined;
+
+      try {
+        await email.send({
+          template: 'verify-email',
+          to: recipient,
+          locale,
+          data: { name: 'SMTP Reader', verificationUrl, expiresInHours: 24 },
+        });
+
+        await expect
+          .poll(
+            async () => {
+              const query = encodeURIComponent(`to:${recipient}`);
+              const response = await request(`/api/v1/search?query=${query}`);
+              messageId = searchSchema.parse(await response.json()).messages[0]
+                ?.ID;
+              return messageId;
+            },
+            { timeout: 7000, interval: 200 },
+          )
+          .toBeTruthy();
+
+        if (!messageId)
+          throw new Error('Verification email was not found in Mailpit');
+        const response = await request(`/api/v1/message/${messageId}`);
+        const message = messageSchema.parse(await response.json());
+
+        expect(message.Subject).toBe(
+          locale === 'vi'
+            ? 'Xác thực email của bạn tại HiveShelf'
+            : 'Verify your email address for HiveShelf',
+        );
+        expect(message.To).toContainEqual(
+          expect.objectContaining({ Address: recipient }),
+        );
+        expect(message.HTML).toContain(`lang="${locale}"`);
+        expect(message.HTML).toContain('href=');
+        expect(message.HTML).toContain(`/${locale}/verify-email#token`);
+        expect(message.HTML).toContain('mailpit-test-token');
+        expect(message.Text).toContain(verificationUrl);
+        for (const content of [message.HTML, message.Text]) {
+          expect(content).toContain('SMTP Reader');
+          expect(content).toContain(locale === 'vi' ? '24 giờ' : '24 hours');
+          expect(content).toContain(
+            locale === 'vi'
+              ? 'xác nhận trên trang web'
+              : 'confirm on the website',
+          );
+        }
+      } finally {
+        if (messageId) {
+          const response = await request('/api/v1/messages', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ IDs: [messageId] }),
+          });
+          await response.text();
+        }
+      }
+    },
+  );
 });

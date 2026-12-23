@@ -18,6 +18,20 @@ export const envSchema = z
       ),
     DATABASE_SSL_CA_FILE: z.string().min(1).optional(),
     WEB_ORIGIN: z.string().default('http://localhost:3000'),
+    APP_URL: z.url().refine((value) => {
+      if (!URL.canParse(value)) return false;
+
+      const url = new URL(value);
+
+      return (
+        ['http:', 'https:'].includes(url.protocol) &&
+        url.username === '' &&
+        url.password === '' &&
+        url.pathname === '/' &&
+        url.search === '' &&
+        url.hash === ''
+      );
+    }, 'APP_URL must be an HTTP(S) origin without credentials, path, query or fragment'),
     PROXY_IP_DIAGNOSTICS: z
       .enum(['true', 'false'])
       .default('false')
@@ -47,6 +61,18 @@ export const envSchema = z
     BREVO_SENDER_NAME: z.string().min(1).default('HiveShelf'),
   })
   .superRefine((env, ctx) => {
+    if (
+      env.NODE_ENV === 'production' &&
+      URL.canParse(env.APP_URL) &&
+      new URL(env.APP_URL).protocol !== 'https:'
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_URL'],
+        message: 'APP_URL must use HTTPS in production',
+      });
+    }
+
     if (env.NODE_ENV === 'production' && env.AUTH_SPIKE_ENABLED) {
       ctx.addIssue({
         code: 'custom',

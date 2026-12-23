@@ -28,7 +28,7 @@ trỏ API testing/dev, không thừa hưởng API production.
 ## 1. Chuẩn bị tài khoản và dữ liệu
 
 - Cho Vercel và Render truy cập repo GitHub `logos-x/hiveshelf`.
-- Chọn URL Vercel dự kiến hoặc tên miền riêng để điền `WEB_ORIGIN`.
+- Chọn URL Vercel dự kiến hoặc tên miền riêng để điền `WEB_ORIGIN` và `APP_URL`.
 - Chọn Render Free. Template không tạo PostgreSQL trên Render.
 - Chuẩn bị Supabase Session pooler cổng 5432, bucket private và S3 credentials.
 - Lưu CA tải từ Supabase tại `infra/certs/supabase-ca.crt`.
@@ -49,8 +49,12 @@ trỏ API testing/dev, không thừa hưởng API production.
 4. Giữ `DATABASE_SSL_CA_FILE=../../infra/certs/supabase-ca.crt`. Đường dẫn tính
    từ `apps/api`, nơi workspace commands chạy. Certificate CA công khai cần được
    commit cùng dự án; không phải private key.
-5. Điền `WEB_ORIGIN` bằng origin HTTPS của web, không có path. Nếu chưa tạo web,
-   tạm dùng `http://localhost:3000`, rồi cập nhật khi có URL Vercel thực tế.
+5. Điền `WEB_ORIGIN` bằng origin HTTPS của web, không có path. Thêm biến môi
+   trường API `APP_URL` bằng origin HTTPS công khai dùng trong link email, ví dụ
+   `https://hiveshelf.example`; không có credentials, path, query hoặc fragment.
+   `APP_URL` bắt buộc và production từ chối HTTP. Blueprint khai báo biến này
+   với `sync: false`; cần điền trên dashboard Render trước khi khởi động API. Nếu
+   chưa có web, dùng hostname HTTPS dự kiến rồi cập nhật trước khi gửi email thật.
 6. Điền `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` từ cấu hình
    S3 của Supabase. Giữ phần `/storage/v1/s3` trong endpoint, không thêm tên
    bucket. Bucket là `hiveshelf-production`; `S3_FORCE_PATH_STYLE=true`.
@@ -112,7 +116,7 @@ Biến môi trường cho project production:
 `NEXT_PUBLIC_*` được nhúng vào bundle; thay biến phải redeploy. Không đưa
 `DATABASE_URL`, S3 credentials hoặc Brevo API key lên frontend.
 
-Deploy rồi cập nhật `WEB_ORIGIN` trên Render bằng origin web thực tế nếu URL
+Deploy rồi cập nhật `WEB_ORIGIN` và `APP_URL` trên Render bằng origin web thực tế nếu URL
 khác dự kiến. Rewrite giữ các request browser cùng origin web; SSR gọi trực tiếp
 API Render. Giữ cấu hình URL đúng theo từng môi trường.
 

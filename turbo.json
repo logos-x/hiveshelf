@@ -42,7 +42,7 @@
       "dependsOn": ["^build", "db:generate"],
       "cache": false,
       "outputs": [],
-      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_TEST", "NODE_ENV"]
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_TEST", "NODE_ENV", "APP_URL"]
     }
   }
 }
