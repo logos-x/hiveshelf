@@ -6,6 +6,11 @@
 > Phần đăng ký US-1.1 đã có `User`, `Role` và `UserRole` trong
 > [schema Prisma](../apps/api/prisma/schema.prisma) và
 > [migration đăng ký](../apps/api/prisma/migrations/20261215151949_auth_registration/migration.sql).
+> Xác thực email đã triển khai `EmailVerificationToken` trong
+> [migration token](../apps/api/prisma/migrations/20261223015722_add_email_verification_token/migration.sql),
+> cấp/thu hồi/tiêu thụ token trong transaction, email vi/en và API verify/resend.
+> Luồng web xác nhận bằng POST; GET không tiêu thụ token. Session, refresh và reset
+> mật khẩu không được triển khai bởi story xác thực email.
 > Các phần đề xuất khác vẫn ở trạng thái review P1.
 
 ## Bản vẽ draw.io
@@ -43,26 +48,27 @@ vẫn cần để refresh/logout/thu hồi. Preset reader, focus mode và lật 
 
 ### Danh mục thực thể
 
-| Nhóm          | Thực thể                                   | Phase / trạng thái                | Vai trò / thuộc tính chính                                                           |
-| ------------- | ------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------ |
-| Định danh     | User                                       | P1 / E1, E13                      | Email, mật khẩu băm, xác thực email, trạng thái, uiLocale                            |
-| Định danh     | Role, UserRole, Permission, RolePermission | P1 / MVP                          | Quyền theo role; mỗi user có nhiều role; chưa có quyền riêng theo user               |
-| Định danh     | Session, RefreshToken                      | P1 / E1                           | Phiên và chuỗi token băm có rotation/reuse detection                                 |
-| Định danh     | AccountToken                               | P1 / E1                           | Token dùng một lần cho verify email/reset password                                   |
-| Nội dung      | Work                                       | P1 / E3                           | Sách độc lập, tiêu đề gốc, tên tác giả, slug, trạng thái chặn truy cập               |
-| Nội dung      | Edition                                    | P1 / E3                           | Ngôn ngữ nội dung, metadata, bìa, trạng thái; sourceEditionId chưa sử dụng           |
-| Nội dung      | Chapter, ChapterVersion                    | P1 / E3                           | Chương ổn định, snapshot HTML đã sanitize, phiên bản xuất bản                        |
-| Nội dung      | EditionSource                              | P1 / đề xuất đáp ứng nhập sách E3 | Nguồn nhập và snapshot căn cứ sử dụng, gắn từng ChapterVersion                       |
-| Nội dung      | Genre, Tag, WorkGenre, WorkTag             | P1 / E3, E4                       | Phân loại và lọc tác phẩm                                                            |
-| Đóng góp      | Contribution, ContributionSource, Review   | P2 — giữ chỗ                      | Bản gốc bất biến, giấy phép, nguồn và quyết định duyệt; dịch P5, audio chưa rõ phase |
-| Người đọc     | UserReaderSettings                         | P1 / E5                           | Font, cỡ chữ, giãn dòng, theme, độ rộng, lề, căn lề                                  |
-| Người đọc     | ReadingProgress, Bookmark                  | P1 / MVP đọc                      | Chương + phiên bản + anchor; bookmark riêng tư, note chừa mở rộng                    |
-| Người đọc     | Shelf, ShelfItem                           | P1 / MVP đọc                      | Một tủ mặc định riêng tư; đề xuất cấu trúc hỗ trợ nhiều tủ và chia sẻ sau            |
-| Thương mại    | Plan, Subscription, Payment                | Chưa rõ phase — giữ chỗ           | Gói, thời hạn đăng ký, giao dịch                                                     |
-| Thương mại    | AdPlacement, AdImpression                  | Chưa rõ phase — giữ chỗ           | Vị trí quảng cáo, lượt hiển thị                                                      |
-| Audio / media | MediaAsset                                 | P1 / E3                           | Metadata file bìa; mở rộng file audio/bằng chứng sau                                 |
-| Audio / media | AudioTrack                                 | Chưa rõ phase — giữ chỗ           | Bản thu, phiên bản chương, file, thời lượng, provenance                              |
-| Vận hành      | Report, AuditLog                           | Chờ wave tiếp theo — giữ chỗ      | Báo cáo và sự kiện vận hành; E16 chưa xác định yêu cầu DB audit                      |
+| Nhóm          | Thực thể                                   | Phase / trạng thái                 | Vai trò / thuộc tính chính                                                           |
+| ------------- | ------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------ |
+| Định danh     | User                                       | P1 / E1, E13                       | Email, mật khẩu băm, xác thực email, trạng thái, uiLocale                            |
+| Định danh     | Role, UserRole, Permission, RolePermission | P1 / MVP                           | Quyền theo role; mỗi user có nhiều role; chưa có quyền riêng theo user               |
+| Định danh     | Session, RefreshToken                      | P1 / E1                            | Phiên và chuỗi token băm có rotation/reuse detection                                 |
+| Định danh     | EmailVerificationToken                     | P1 / E1 — đã triển khai            | Token xác thực email dùng một lần, chỉ lưu SHA-256                                   |
+| Định danh     | PasswordResetToken                         | P1 / E1 — dự kiến, chưa triển khai | Bảng riêng cho story reset mật khẩu; chi tiết sẽ chốt ở story tương ứng              |
+| Nội dung      | Work                                       | P1 / E3                            | Sách độc lập, tiêu đề gốc, tên tác giả, slug, trạng thái chặn truy cập               |
+| Nội dung      | Edition                                    | P1 / E3                            | Ngôn ngữ nội dung, metadata, bìa, trạng thái; sourceEditionId chưa sử dụng           |
+| Nội dung      | Chapter, ChapterVersion                    | P1 / E3                            | Chương ổn định, snapshot HTML đã sanitize, phiên bản xuất bản                        |
+| Nội dung      | EditionSource                              | P1 / đề xuất đáp ứng nhập sách E3  | Nguồn nhập và snapshot căn cứ sử dụng, gắn từng ChapterVersion                       |
+| Nội dung      | Genre, Tag, WorkGenre, WorkTag             | P1 / E3, E4                        | Phân loại và lọc tác phẩm                                                            |
+| Đóng góp      | Contribution, ContributionSource, Review   | P2 — giữ chỗ                       | Bản gốc bất biến, giấy phép, nguồn và quyết định duyệt; dịch P5, audio chưa rõ phase |
+| Người đọc     | UserReaderSettings                         | P1 / E5                            | Font, cỡ chữ, giãn dòng, theme, độ rộng, lề, căn lề                                  |
+| Người đọc     | ReadingProgress, Bookmark                  | P1 / MVP đọc                       | Chương + phiên bản + anchor; bookmark riêng tư, note chừa mở rộng                    |
+| Người đọc     | Shelf, ShelfItem                           | P1 / MVP đọc                       | Một tủ mặc định riêng tư; đề xuất cấu trúc hỗ trợ nhiều tủ và chia sẻ sau            |
+| Thương mại    | Plan, Subscription, Payment                | Chưa rõ phase — giữ chỗ            | Gói, thời hạn đăng ký, giao dịch                                                     |
+| Thương mại    | AdPlacement, AdImpression                  | Chưa rõ phase — giữ chỗ            | Vị trí quảng cáo, lượt hiển thị                                                      |
+| Audio / media | MediaAsset                                 | P1 / E3                            | Metadata file bìa; mở rộng file audio/bằng chứng sau                                 |
+| Audio / media | AudioTrack                                 | Chưa rõ phase — giữ chỗ            | Bản thu, phiên bản chương, file, thời lượng, provenance                              |
+| Vận hành      | Report, AuditLog                           | Chờ wave tiếp theo — giữ chỗ       | Báo cáo và sự kiện vận hành; E16 chưa xác định yêu cầu DB audit                      |
 
 ### Phạm vi metadata và hiển thị đã chốt khi review
 
@@ -106,13 +112,13 @@ vẫn cần để refresh/logout/thu hồi. Preset reader, focus mode và lật 
 - `uuid` → UUID; `datetime` → timestamptz(3); `string` → text;
   `json` → jsonb. Thời gian trao đổi theo UTC.
 - Mọi bảng P1 có `createdAt DEFAULT now()`. User, Session, RefreshToken,
-  AccountToken, Role, Permission, Work, Edition, Chapter, Genre, Tag, UserReaderSettings, MediaAsset,
+  EmailVerificationToken, Role, Permission, Work, Edition, Chapter, Genre, Tag, UserReaderSettings, MediaAsset,
   ReadingProgress, Bookmark, Shelf
   có `updatedAt` do Prisma quản lý. Các cột này lược khỏi sơ đồ nhưng phải có
   trong schema. ChapterVersion và EditionSource là snapshot append-only.
 - `nullable` cho phép NULL; các cột khác bắt buộc. PK UUID trừ UserReaderSettings
   và bảng nối có PK như sơ đồ. Slug phục vụ URL, không làm FK.
-- Các quy tắc đăng ký được đánh dấu đã triển khai ở mục 3.1. Các phương án kỹ thuật
+- Các quy tắc đăng ký và xác thực email được đánh dấu đã triển khai ở mục 3.1. Các phương án kỹ thuật
   còn lại tiếp tục được review theo phạm vi từng Epic.
 - SystemInfo hiện có là bảng kỹ thuật, giữ nguyên ngoài ERD nghiệp vụ.
 
@@ -127,9 +133,51 @@ Các sơ đồ dùng chung tên thực thể; thực thể chỉ có tên là đ
 
 ### 3.1. Xác thực và phân quyền
 
-`User`, `Role` và `UserRole` đã được triển khai cho đăng ký. `Permission`,
-`RolePermission`, `Session`, `RefreshToken` và `AccountToken` mô tả thiết kế P1
-cho các story tiếp theo.
+`User`, `Role` và `UserRole` đã được triển khai cho đăng ký;
+`EmailVerificationToken` đã được triển khai cho xác thực email. `Permission`,
+`RolePermission`, `Session` và `RefreshToken` vẫn mô tả thiết kế P1 cho các story
+tiếp theo. `PasswordResetToken` là bảng riêng dự kiến, chưa có model/migration;
+không vẽ cột hoặc quan hệ cụ thể trước khi chốt story reset mật khẩu.
+
+#### Lựa chọn triển khai token tài khoản
+
+Story xác thực email chọn hai bảng token riêng theo nghiệp vụ thay cho đề xuất
+`AccountToken` dùng chung với `purpose = VERIFY_EMAIL / RESET_PASSWORD`:
+
+- `EmailVerificationToken`: đã có bảng `email_verification_tokens`.
+- `PasswordResetToken`: dự kiến cho reset mật khẩu, chưa được tạo bởi story này.
+
+Đây là lựa chọn triển khai của story, không xác nhận source đã có hai bảng.
+`usedAt` thay tên `consumedAt` của đề xuất cũ. Model xác thực email không có
+`purpose` hoặc `emailSnapshot`; `createdAt`/`updatedAt` được thể hiện đầy đủ ở
+sơ đồ token dưới đây. Các bảng khác tiếp tục lược timestamp theo quy ước chung.
+ADR-005 và ADR-008 vẫn **Proposed**; cập nhật ERD không thay trạng thái ADR.
+
+Token sinh từ 32 byte ngẫu nhiên, gửi dạng base64url; database chỉ lưu SHA-256 hex
+64 ký tự. TTL hiện tại 24 giờ. Cấp lại khóa hàng user, kiểm tra quota rồi thu hồi
+token cũ và tạo token mới trong cùng transaction. Verify dùng cùng thứ tự khóa,
+đọc lại token và cập nhật có điều kiện `usedAt IS NULL`, `revokedAt IS NULL`,
+`expiresAt > now`; chỉ một request thành công. Token và user được cập nhật cùng
+transaction, không giữ transaction trong lúc gửi email.
+
+Xác thực ghi `emailVerifiedAt` nếu chưa có và chỉ chuyển `UNVERIFIED → ACTIVE`.
+Token hợp lệ đã cấp trước đó vẫn có thể ghi nhận xác thực email cho account
+`LOCKED`, `BANNED` hoặc `DELETED`, nhưng không mở lại account. Không ghi đè
+`emailVerifiedAt` cũ. Chỉ cấp/gửi lại token khi account còn `UNVERIFIED` và
+`emailVerifiedAt` là NULL.
+
+Quota account/email hiện tại: tối đa 3 token được cấp trong 15 phút, bao gồm lần
+đăng ký và token đã dùng, thu hồi hoặc gửi email lỗi. Email chuẩn hóa là unique,
+nên quota đếm theo `userId` trong PostgreSQL. Kiểm tra sau khi khóa user và trước
+khi thu hồi token; hết quota giữ nguyên token hiện tại. Không dọn bản ghi token
+trong cửa sổ quota. Đây không phải bộ đếm chung cho login hoặc nghiệp vụ khác.
+
+Chưa có chức năng đổi email. Khi triển khai, phải bảo đảm token cấp cho email cũ
+không xác thực email mới, bằng snapshot hoặc thu hồi token trong cùng transaction.
+Không coi biện pháp đó là đã có trong source hiện tại.
+
+Contract HTTP, locale vi/en, `APP_URL`, giới hạn IP và giới hạn giao hàng của event
+trong RAM được mô tả tại [README — Email xác thực sau đăng ký](../README.md#email-xác-thực-sau-đăng-ký).
 
 ![ERD P1 — Xác thực và phân quyền](diagrams/erd-p1-auth.svg)
 
@@ -180,15 +228,15 @@ erDiagram
         datetime usedAt "nullable"
         datetime revokedAt "nullable"
     }
-    AccountToken {
+    EmailVerificationToken {
         uuid id PK
         uuid userId FK
-        string purpose
-        string tokenHash UK
-        string emailSnapshot
+        varchar(64) tokenHash UK "SHA-256 hex"
         datetime expiresAt
-        datetime consumedAt "nullable"
+        datetime usedAt "nullable"
         datetime revokedAt "nullable"
+        datetime createdAt
+        datetime updatedAt
     }
 
     User ||--o{ UserRole : has
@@ -198,7 +246,7 @@ erDiagram
     User ||--o{ Session : opens
     Session ||--o{ RefreshToken : rotates
     RefreshToken o|--o| RefreshToken : replaced_by
-    User ||--o{ AccountToken : verifies_or_resets
+    User ||--o{ EmailVerificationToken : email_verification
 ```
 
 </details>
@@ -392,7 +440,8 @@ erDiagram
 | Work.accessStatus             | AVAILABLE (default), BLOCKED; khi BLOCKED cần blockedAt, blockedById, blockReason; khi AVAILABLE cả ba NULL. CHECK tính nhất quán; blockReason chỉ trả cho Admin có quyền                                                                                                                                                                                                                                                                                                                             |
 | Session                       | expiresAt là hạn phiên hoạt động, absoluteExpiresAt là hạn tối đa không được kéo dài; revokedAt NULL khi còn hiệu lực; thời lượng cần chốt theo story E1                                                                                                                                                                                                                                                                                                                                              |
 | RefreshToken                  | tokenHash unique; replacedById nullable unique; một token chỉ dùng một lần; usedAt/revokedAt NULL lúc cấp                                                                                                                                                                                                                                                                                                                                                                                             |
-| AccountToken.purpose          | VERIFY_EMAIL, RESET_PASSWORD; tokenHash unique; consumedAt/revokedAt NULL lúc cấp; emailSnapshot là email ở lúc cấp                                                                                                                                                                                                                                                                                                                                                                                   |
+| EmailVerificationToken        | Đã triển khai. Bảng `email_verification_tokens`; UUID sinh tại DB, `userId` FK tới `users.id` với `ON DELETE CASCADE`, `ON UPDATE CASCADE`. `tokenHash` varchar(64) unique, lưu SHA-256 hex; không có token gốc, purpose hoặc emailSnapshot. `expiresAt` bắt buộc; `usedAt`, `revokedAt` nullable. `createdAt DEFAULT now()`, `updatedAt` do Prisma quản lý; mọi timestamp là timestamptz(3). Index riêng `userId`, `expiresAt`; quota và transaction xem mục 3.1.                                    |
+| PasswordResetToken            | Dự kiến bảng riêng cho reset mật khẩu; chưa có model/migration. Cột, TTL, chính sách thu hồi và ràng buộc chốt ở story tương ứng, không coi đề xuất AccountToken cũ là schema đã triển khai.                                                                                                                                                                                                                                                                                                          |
 | Edition                       | workId unique: tối đa một Edition/Work; mỗi bản ngôn ngữ là một sách độc lập với Work và slug riêng; không có bộ chuyển Edition. status DRAFT (default), PUBLISHED, ARCHIVED; publishedAt NULL trước xuất bản đầu; languageTag BCP 47                                                                                                                                                                                                                                                                 |
 | Chapter                       | Unique (editionId, slug), (editionId, position); position > 0                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ChapterVersion                | Unique (chapterId, versionNumber); versionNumber > 0; contentFormatVersion default 1; contentHash SHA-256 của HTML UTF-8 sau sanitize và gán anchor, không unique                                                                                                                                                                                                                                                                                                                                     |
@@ -409,7 +458,8 @@ erDiagram
 
 Ngoài PK/unique, dự kiến index các FK dùng để join mà chưa được index khác
 bao phủ; Session(userId, revokedAt), RefreshToken(sessionId, expiresAt),
-AccountToken(userId, purpose, expiresAt), Edition(status, publishedAt).
+Edition(status, publishedAt). Riêng EmailVerificationToken đã có unique index
+tokenHash và hai index userId, expiresAt trong migration xác thực email.
 Index ở cột FK không tự có chỉ vì đã khai báo FK.
 
 ### Đọc tiếp, bookmark và tủ sách — đề xuất chi tiết để review
@@ -657,9 +707,9 @@ ContributionSource và giấy phép snapshot của đóng góp sau này.
 
 | #   | Phase            | Quy tắc và cách thực thi dự kiến                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | P1 / E1          | Email chuẩn hóa và unique; token xác thực/reset chỉ lưu hash, có purpose, hạn dùng và consumedAt/revokedAt. Tiêu thụ token bằng cập nhật có điều kiện trong transaction để chỉ thành công một lần; đối chiếu emailSnapshot với email hiện tại. Quyền trước khi verify email cần chốt từ story.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 1   | P1 / E1          | Email chuẩn hóa và unique. EmailVerificationToken đã triển khai: chỉ lưu SHA-256, TTL 24 giờ, usedAt/revokedAt nullable; khóa user và conditional update trong transaction để tiêu thụ đúng một lần. Chỉ UNVERIFIED → ACTIVE, giữ LOCKED/BANNED/DELETED và timestamp xác thực đã có. Quota tối đa 3 lần cấp/15 phút/account, bao gồm token đã dùng/thu hồi/gửi lỗi. PasswordResetToken còn dự kiến. Đổi email chưa triển khai; phải chốt snapshot hoặc thu hồi token cũ khi bổ sung. Quyền nghiệp vụ trước verify được chốt riêng theo story, không suy ra chỉ từ status.                                                                                                                                                                                                                                 |
 | 2   | P1 / E1          | Session là một lần đăng nhập; các RefreshToken thuộc cùng Session tạo chuỗi rotation. Token hợp lệ phải chưa dùng/thu hồi/hết hạn và Session còn hiệu lực. Khóa token/session khi rotation; marked used và cấp token kế tiếp atomically. replacedById unique và FK phức hợp bảo đảm cùng Session; CHECK chống tự trỏ. Phát hiện reuse thì thu hồi Session/các token còn lại và commit thu hồi trước khi trả lỗi. Chốt chính sách request refresh đồng thời ở story E1.                                                                                                                                                                                                                                                                                                                                    |
-| 3   | P1 / E1, E16     | Logout thu hồi Session hiện tại; đề xuất reset/đổi mật khẩu thu hồi mọi Session và reset token còn hiệu lực trong cùng transaction. Mật khẩu chỉ lưu hash; cookie httpOnly là lớp HTTP, không phải cột DB. Chống dò mật khẩu cần rate limit theo account/IP, không dùng AccountToken làm bộ đếm; nơi lưu và ngưỡng còn chờ thiết kế bảo mật.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 3   | P1 / E1, E16     | Session/logout/reset/đổi mật khẩu còn là thiết kế cho story tiếp theo: đề xuất thu hồi Session và reset token phù hợp trong transaction. Mật khẩu chỉ lưu hash; cookie httpOnly là lớp HTTP, không phải cột DB. Chống dò mật khẩu cần rate limit account/IP riêng, không dùng bảng token xác thực làm bộ đếm login. Verify/resend đã có Origin guard, giới hạn IP trong RAM; resend trung tính và quota cấp token account trong PostgreSQL theo mục 3.1.                                                                                                                                                                                                                                                                                                                                                  |
 | 4   | P1 / E3, E13     | Work đại diện một sách độc lập, lưu authorNames dạng danh sách tên (mặc định rỗng); mỗi bản ngôn ngữ có Work riêng. Ngôn ngữ nội dung nằm ở Edition.languageTag. User.uiLocale chỉ điều khiển UI/email, độc lập với ngôn ngữ sách. Chuỗi giao diện/lỗi/email lưu trong tài nguyên i18n, chưa cần bảng Translation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 5   | P1; chưa sử dụng | sourceEditionId hiện giữ NULL. FK phức hợp (sourceEditionId, workId) → Edition(id, workId) và CHECK chống tự trỏ được giữ, không dùng để liên kết các bản ngôn ngữ khác Work. Nếu mở workflow liên kết bản dịch, review mô hình và migration riêng; không mặc định nới unique workId.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 6   | P1 / E3          | ChapterVersion append-only ngay P1 dù UI lịch sử ở P2. Admin lưu nội dung tạo version mới; publishedVersionId chỉ trỏ version cùng Chapter bằng FK phức hợp (publishedVersionId, id) → ChapterVersion(id, chapterId). Unique versionNumber/chapter; tạo Chapter trước với pointer NULL để xử lý FK vòng. HTML được sanitize server-side trước lưu/hash; không lưu raw HTML không an toàn vào cột phục vụ đọc.                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -706,14 +756,14 @@ RefreshToken(id, sessionId). Không suy ra cascade từ đường nối Mermaid.
 
 ## 7. Đối chiếu Epic P1 — chưa thay thế ma trận User Story
 
-| Epic đã cung cấp                   | Dữ liệu đáp ứng trong bản nháp                                                                     | Còn cần story / quyết định                                                                            |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| E1 — tài khoản và phiên            | User, Role/UserRole, Permission/RolePermission, Session, RefreshToken, AccountToken                | Auth policies, cookie spike, rate limit store; không xây UI quản lý thiết bị/2FA                      |
-| E3 — Admin và mô hình nội dung     | Work, Edition, Chapter, ChapterVersion, EditionSource, Genre/Tag + bảng nối, MediaAsset            | HTML allowlist, retention sau khi gỡ, định dạng import; đóng góp/duyệt P2, dịch P5                    |
-| E4 — tìm kiếm/danh mục/SEO         | Metadata/slug/trạng thái/ngày của Work/Edition; Genre/Tag; phương án index ở mục 3                 | Search không dấu, filter/sort và dữ liệu search cần AC; sitemap/hreflang/revalidate là logic ứng dụng |
-| E5 + MVP đọc                       | Chapter/ChapterVersion, UserReaderSettings, ReadingProgress, Bookmark, Shelf/ShelfItem             | Chốt thông số đồng bộ và thiết kế reader; UI ghi chú/nhiều tủ/chia sẻ là mở rộng                      |
-| E13 — i18n                         | User.uiLocale tách Edition.languageTag; mỗi bản ngôn ngữ là sách độc lập; sourceEditionId giữ NULL | Routing/tài nguyên vi/en/email ở ứng dụng; chưa có dịch nội dung P1                                   |
-| E16 — nền bảo mật và cổng kiểm tra | Dữ liệu auth từ E1; chưa suy ra AuditLog bắt buộc                                                  | Security AC, hai luồng e2e, staging config; không thêm bảng chỉ vì có deployment/test                 |
+| Epic đã cung cấp                   | Dữ liệu đáp ứng trong bản nháp                                                                                                                                  | Còn cần story / quyết định                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| E1 — tài khoản và phiên            | User, Role/UserRole và EmailVerificationToken đã triển khai; Permission/RolePermission, Session, RefreshToken còn thiết kế P1; PasswordResetToken dự kiến riêng | Xác thực email có API/web vi/en; auth policies và session thuộc story tương ứng; không xây UI quản lý thiết bị/2FA |
+| E3 — Admin và mô hình nội dung     | Work, Edition, Chapter, ChapterVersion, EditionSource, Genre/Tag + bảng nối, MediaAsset                                                                         | HTML allowlist, retention sau khi gỡ, định dạng import; đóng góp/duyệt P2, dịch P5                                 |
+| E4 — tìm kiếm/danh mục/SEO         | Metadata/slug/trạng thái/ngày của Work/Edition; Genre/Tag; phương án index ở mục 3                                                                              | Search không dấu, filter/sort và dữ liệu search cần AC; sitemap/hreflang/revalidate là logic ứng dụng              |
+| E5 + MVP đọc                       | Chapter/ChapterVersion, UserReaderSettings, ReadingProgress, Bookmark, Shelf/ShelfItem                                                                          | Chốt thông số đồng bộ và thiết kế reader; UI ghi chú/nhiều tủ/chia sẻ là mở rộng                                   |
+| E13 — i18n                         | User.uiLocale tách Edition.languageTag; mỗi bản ngôn ngữ là sách độc lập; sourceEditionId giữ NULL                                                              | Routing/tài nguyên vi/en/email ở ứng dụng; chưa có dịch nội dung P1                                                |
+| E16 — nền bảo mật và cổng kiểm tra | Dữ liệu auth từ E1; chưa suy ra AuditLog bắt buộc                                                                                                               | Security AC, hai luồng e2e, staging config; không thêm bảng chỉ vì có deployment/test                              |
 
 **Chưa hoàn thành AC đối chiếu mọi User Story P1.** Khi nhận backlog, bổ sung
 ID/link từng story và ánh xạ AC → cột/quan hệ/ràng buộc; các bảng WAVE_PENDING

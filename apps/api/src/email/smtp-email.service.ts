@@ -27,7 +27,11 @@ export class SmtpEmailService implements EmailService, OnModuleDestroy {
   }
 
   async send<T extends TemplateName>(input: SendEmailInput<T>): Promise<void> {
-    const rendered = this.renderer.render(input.template, input.data);
+    const rendered = this.renderer.render(
+      input.template,
+      input.data,
+      input.locale,
+    );
 
     await this.transport.sendMail({
       from: this.config.from,

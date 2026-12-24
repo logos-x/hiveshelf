@@ -4,6 +4,7 @@ import { envSchema } from './env.schema.js';
 const baseEnv = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
+  APP_URL: 'http://localhost:3000',
 };
 
 describe('Auth spike environment configuration', () => {
@@ -35,6 +36,7 @@ describe('Auth spike environment configuration', () => {
     const result = envSchema.safeParse({
       ...baseEnv,
       NODE_ENV: 'production',
+      APP_URL: 'https://hiveshelf.example',
       AUTH_SPIKE_ENABLED: 'true',
     });
 
@@ -56,6 +58,7 @@ describe('Auth spike environment configuration', () => {
     const env = envSchema.parse({
       ...baseEnv,
       NODE_ENV: 'production',
+      APP_URL: 'https://hiveshelf.example',
       AUTH_SPIKE_ENABLED: 'false',
     });
 

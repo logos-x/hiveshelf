@@ -16,6 +16,20 @@ Các suite: [hướng dẫn kiểm thử](../../docs/TESTING.md#kiểm-thử-n�
 IP thật qua Vercel → Render chưa được xác minh; điều kiện hoàn tất nằm trong
 [hướng dẫn triển khai](../../docs/DEPLOYMENT.md#kiểm-chứng-proxyip-trước-khi-triển-khai-auth).
 
+## Xác thực email
+
+Đã có `POST /auth/verify-email` và `POST /auth/resend-verification` với Origin
+guard, giới hạn IP và quota cấp token account trong database. Gửi email sau
+đăng ký và resend chạy trong RAM, không phải queue bền vững; response resend
+trung tính không cam kết thư đã được gửi. `APP_URL` là cấu hình API bắt buộc,
+trỏ tới origin web và phải dùng HTTPS trong production.
+
+Contract, SMTP/Mailpit, locale vi/en và giới hạn retry:
+[README — Email xác thực sau đăng ký](../../README.md#email-xác-thực-sau-đăng-ký).
+Schema và lựa chọn token riêng theo nghiệp vụ:
+[ERD — Token tài khoản](../../docs/erd.md#lựa-chọn-triển-khai-token-tài-khoản).
+`EmailVerificationToken` đã triển khai; `PasswordResetToken` mới là dự kiến.
+
 ## Nội dung chương
 
 Policy và allowlist: [ADR-007](../../docs/adr/007-sanitized-chapter-html.md).

@@ -44,6 +44,12 @@ class AuthRateTestController {
     return { ok: true };
   }
 
+  @Post('verify')
+  @AuthRateLimit('verify')
+  verify() {
+    return { ok: true };
+  }
+
   @Post('forgot')
   @AuthRateLimit('forgot')
   forgot() {
@@ -114,6 +120,7 @@ describe('Auth rate-limit policies over HTTP', () => {
     { action: 'login', limit: 5, ttlMs: 60_000 },
     { action: 'refresh', limit: 30, ttlMs: 60_000 },
     { action: 'resend', limit: 3, ttlMs: 900_000 },
+    { action: 'verify', limit: 10, ttlMs: 900_000 },
     { action: 'forgot', limit: 3, ttlMs: 900_000 },
     { action: 'reset', limit: 5, ttlMs: 900_000 },
   ])(

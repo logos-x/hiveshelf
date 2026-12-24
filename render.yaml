@@ -44,6 +44,9 @@ services:
       - key: WEB_ORIGIN
         sync: false
 
+      - key: APP_URL
+        sync: false
+
       - key: STORAGE_DRIVER
         value: s3
 

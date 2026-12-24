@@ -386,7 +386,38 @@ export class ExampleService {
 
 Storage hỗ trợ `put` với `Buffer` hoặc Node.js `Readable`, `get` trả về stream cùng metadata, `exists`, `delete` và signed URL tải xuống. `get` ném `StorageObjectNotFoundError` khi object không tồn tại; xóa object không tồn tại vẫn thành công. TTL của signed URL là số nguyên từ `1` đến `604800` giây; range read chưa được hỗ trợ. Endpoint S3 dùng để ký URL phải truy cập được từ nơi tải file. Xem [quy ước storage key](docs/storage-keys.md) khi đặt key cho dữ liệu nghiệp vụ.
 
-Email hiện có template `welcome`, nhận `name` và `appUrl`; `to` nhận một địa chỉ hoặc mảng địa chỉ. Mỗi template có ba file trong `apps/api/src/email/templates/<name>/`: `subject.hbs`, `html.hbs`, `text.hbs`. Renderer dùng Handlebars strict mode, escape dữ liệu trong HTML và giữ nguyên dữ liệu trong subject/plain text. Khi thêm template, cập nhật `TemplateDataMap` trong `email.service.ts` và tạo đủ ba file. Nest CLI đã cấu hình copy các file `.hbs` khi build.
+Email nhận `to` là một địa chỉ hoặc mảng địa chỉ và `locale` tùy chọn (`vi`/`en`, fallback `vi`). Cả memory, SMTP và Brevo dùng chung contract và renderer; Brevo gửi cả HTML lẫn plain text.
+
+- `welcome` nhận `name`, `appUrl` và giữ template tiếng Anh cũ trong `apps/api/src/email/templates/welcome/`.
+- `verify-email` nhận `name`, `verificationUrl`, `expiresInHours`; template vi/en nằm trong `apps/api/src/email/templates/verify-email/<locale>/`.
+
+Mỗi bộ template có ba file: `subject.hbs`, `html.hbs`, `text.hbs`. Renderer dùng Handlebars strict mode, escape dữ liệu trong HTML và giữ nguyên dữ liệu trong subject/plain text. Khi thêm template, cập nhật `TemplateDataMap` trong `email.service.ts` và tạo đủ ba file. Nest CLI đã cấu hình copy các file `.hbs` khi build.
+
+### Email xác thực sau đăng ký
+
+Sau khi transaction tạo user và role READER commit, API phát `user.registered` trong bộ nhớ. `SendVerificationEmailHandler` cấp token và commit transaction token trước khi gọi email adapter. Email dùng địa chỉ, tên và `uiLocale` hiện tại trong database; thiếu locale được renderer xử lý bằng fallback `vi`.
+
+`APP_URL` là origin công khai của web, bắt buộc trong cấu hình API; local dùng `http://localhost:3000`, production bắt buộc HTTPS. Không thêm credentials, path, query hoặc fragment vào biến này. Link email có dạng `APP_URL/[locale]/verify-email#token=...`, trỏ tới trang xác nhận web. Fragment không được browser gửi trong GET tải trang; việc tiêu thụ token phải qua POST khi người dùng xác nhận. `WEB_ORIGIN` vẫn là allowlist cho Origin guard, không thay thế `APP_URL`.
+
+Token được sinh từ 32 byte ngẫu nhiên, hạn dùng hiện tại là 24 giờ; database chỉ lưu SHA-256 dạng hex trong bảng riêng `email_verification_tokens`. Không ghi token gốc, URL xác thực hoặc nội dung email vào log/analytics. Memory outbox và Mailpit chứa email đầy đủ, gồm link có token, nên chỉ dùng làm công cụ kiểm tra development/test.
+
+Story chọn token riêng theo nghiệp vụ thay cho `AccountToken` dùng chung trong ERD cũ. `EmailVerificationToken` đã triển khai; `PasswordResetToken` là bảng riêng dự kiến, chưa được tạo. Model, index, transaction và yêu cầu xử lý token cũ khi bổ sung chức năng đổi email được mô tả tại [ERD — lựa chọn triển khai token tài khoản](docs/erd.md#lựa-chọn-triển-khai-token-tài-khoản). ADR-005 và ADR-008 vẫn Proposed.
+
+Lỗi gửi không rollback user hoặc token. Handler chỉ log `EMAIL_VERIFICATION_SEND_FAILED` cùng `userId`, không log nguyên lỗi provider. Lỗi cấp token được publisher cô lập và log bằng `USER_REGISTERED_HANDLER_FAILED` với các trường an toàn.
+
+Publisher hiện không tự retry và **không phải queue bền vững**. Tiến trình dừng có thể làm mất sự kiện hoặc gián đoạn gửi email. Phát lại event đăng ký không tự gửi lại nếu user đã có bản ghi token. Timeout từ provider cũng không chứng minh email chưa được gửi, nên không tự thu hồi token hoặc gửi lại ngay khi adapter báo lỗi.
+
+Đường phục hồi là `POST /auth/resend-verification` với `{ "email": "reader@example.com" }`. Email được trim/lowercase như đăng ký. Với body hợp lệ và chưa vượt giới hạn IP, API luôn trả `202` cùng `{ "code": "VERIFICATION_EMAIL_REQUEST_RECEIVED" }`, kể cả email không tồn tại, account không đủ điều kiện hoặc hết quota. Request chỉ khởi chạy công việc trong RAM, không đợi database/provider và không cam kết email đã được gửi. Lỗi background chỉ log `EMAIL_VERIFICATION_RESEND_FAILED`, không ghi nguyên lỗi hoặc địa chỉ email. Cơ chế này cũng có thể mất công việc khi process dừng.
+
+Gửi lại cấp token mới và thu hồi token cũ trong cùng transaction. Quota account/email là tối đa 3 lần cấp token trong 15 phút, tính cả đăng ký và token đã dùng/thu hồi hoặc gửi lỗi. Kiểm tra quota dưới khóa hàng user trước khi thu hồi token; hết quota giữ nguyên token hiện tại. Email chuẩn hóa là unique, quota được đếm theo user trong PostgreSQL nên không mất khi khởi động lại API. Không dọn bản ghi token trong cửa sổ quota. Không dùng đăng ký lặp hoặc replay event để thay thế resend.
+
+`POST /auth/verify-email` nhận `{ "token": "..." }` và trả `200` với một trong các code `EMAIL_VERIFIED`, `VERIFICATION_TOKEN_INVALID`, `VERIFICATION_TOKEN_EXPIRED`, `VERIFICATION_TOKEN_USED`, `VERIFICATION_TOKEN_REVOKED`. Token hợp lệ được tiêu thụ một lần trong transaction, ghi `emailVerifiedAt` và chỉ chuyển `UNVERIFIED` sang `ACTIVE`; giữ nguyên `LOCKED`/`BANNED`/`DELETED`.
+
+Trang `/[locale]/verify-email` hỗ trợ vi/en, đọc token từ fragment phía browser và chỉ gửi POST khi người dùng bấm xác nhận. GET/SSR/mount không tiêu thụ token. Trang hiển thị kết quả xác thực, lỗi mạng, giới hạn tần suất và form gửi lại không yêu cầu đăng nhập; thiếu hoặc sai token vẫn dùng được form gửi lại. Browser gọi API qua `/api/auth/*` cùng origin. Metadata chặn index và đặt referrer `no-referrer`. Không đưa token vào DOM, storage, log hoặc analytics; nếu tích hợp analytics/session replay sau này, phải loại trang này khỏi việc thu thập URL/fragment. JavaScript cần được bật để thực hiện hai thao tác trên web.
+
+Cả hai endpoint yêu cầu Origin khớp `WEB_ORIGIN`; thiếu/null/sai Origin trả `403`. Body sai trả `400` với `VALIDATION_ERROR` và không phản chiếu dữ liệu nhạy cảm. Verify giới hạn 10 request/15 phút/IP; resend giới hạn 3 request/15 phút/IP. Vượt giới hạn IP trả `429` và `Retry-After`. Bộ đếm IP hiện ở RAM, riêng từng instance và mất khi restart; không phải giới hạn phân tán. Quota account trong PostgreSQL vẫn áp dụng khi IP hoặc instance thay đổi.
+
+Local dùng `EMAIL_DRIVER=smtp` với SMTP/Mailpit theo cấu hình bên trên; `EMAIL_DRIVER=memory` chỉ ghi vào outbox và không gửi thư thật.
 
 ### Kiểm tra storage và email
 

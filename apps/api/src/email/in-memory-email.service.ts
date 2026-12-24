@@ -16,11 +16,15 @@ export class InMemoryEmailService implements EmailService {
   constructor(private readonly renderer: TemplateRenderer) {}
 
   async send<T extends TemplateName>(input: SendEmailInput<T>): Promise<void> {
-    const redered = this.renderer.render(input.template, input.data);
+    const rendered = this.renderer.render(
+      input.template,
+      input.data,
+      input.locale,
+    );
 
     this.outbox.push({
       to: Array.isArray(input.to) ? [...input.to] : input.to,
-      ...redered,
+      ...rendered,
     });
   }
 

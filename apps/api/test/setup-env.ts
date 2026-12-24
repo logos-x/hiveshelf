@@ -16,6 +16,7 @@ process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 process.env.PORT = '3001';
 process.env.WEB_ORIGIN = 'http://localhost:3000';
+process.env.APP_URL = 'http://localhost:3000';
 process.env.DATABASE_URL = databaseUrl;
 process.env.DATABASE_URL_TEST = databaseUrl;
 process.env.STORAGE_DRIVER = 'memory';

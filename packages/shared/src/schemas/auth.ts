@@ -45,7 +45,7 @@ function codePointLength(value: string): number {
 
 const EmailFormatSchema = z.email();
 
-const RegisterEmailSchema = requiredString()
+export const RegisterEmailSchema = requiredString()
   .trim()
   .toLowerCase()
   .superRefine((value, context) => {
@@ -107,3 +107,33 @@ export const RegisterRequestSchema = z
 export type RegisterRequest = z.output<typeof RegisterRequestSchema>;
 
 export type RegisterRequestInput = z.input<typeof RegisterRequestSchema>;
+
+export const VerifyEmailRequestSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+
+export const VerifyEmailResponseSchema = z.strictObject({
+  code: z.enum([
+    "EMAIL_VERIFIED",
+    "VERIFICATION_TOKEN_INVALID",
+    "VERIFICATION_TOKEN_EXPIRED",
+    "VERIFICATION_TOKEN_USED",
+    "VERIFICATION_TOKEN_REVOKED",
+  ]),
+});
+
+export const ResendVerificationRequestSchema = z.strictObject({
+  email: RegisterEmailSchema,
+});
+
+export const ResendVerificationResponseSchema = z.strictObject({
+  code: z.literal("VERIFICATION_EMAIL_REQUEST_RECEIVED"),
+});
+
+export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequestSchema>;
+
+export type VerifyEmailResponse = z.infer<typeof VerifyEmailResponseSchema>;
+
+export type ResendVerificationRequest = z.infer<typeof ResendVerificationRequestSchema>;
+
+export type ResendVerificationResponse = z.infer<typeof ResendVerificationResponseSchema>;
