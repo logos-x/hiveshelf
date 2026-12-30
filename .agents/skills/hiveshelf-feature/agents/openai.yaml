@@ -1,0 +1,4 @@
+interface:
+  display_name: "HiveShelf Feature"
+  short_description: "Build features across HiveShelf API, web and shared"
+  default_prompt: "Use $hiveshelf-feature to implement this feature following HiveShelf contracts, module boundaries and verification workflows."

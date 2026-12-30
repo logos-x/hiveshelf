@@ -1,0 +1,8 @@
+# Keep vendored upstream skills byte-for-byte consistent with skills.sources.json.
+# Local skills and the source manifest remain subject to formatting.
+/.agents/skills/nestjs/
+/.agents/skills/nestjs-testing/
+/.agents/skills/prisma-client-api/
+/.agents/skills/prisma-cli/
+/.agents/skills/turborepo/
+/.agents/skills/vercel-react-best-practices/
